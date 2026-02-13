@@ -2,6 +2,9 @@
 
 import { useState, useRef, useEffect } from "react";
 
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
 interface Message {
   role: "user" | "ai";
   content: string;
@@ -13,13 +16,36 @@ export default function ChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages]);
+  }, [messages, isLoading]);
+
+  const triggerInitialRequest = async () => {
+
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "" }), // Empty message triggers the fallback prompt in the API
+      });
+
+      const data = await res.json();
+      if (data.output_text) {
+        setMessages([{ role: "ai", content: data.output_text }]);
+      }
+    } catch (error) {
+      console.error("Initial Load Error:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
+
     e.preventDefault();
     if (!input.trim() || isLoading) return;
 
@@ -59,7 +85,7 @@ export default function ChatPage() {
             Assistant
           </h1>
           <div className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-white/50">
-            GPT-4o-mini
+            GPT-4
           </div>
         </div>
       </header>
@@ -71,16 +97,27 @@ export default function ChatPage() {
       >
         <div className="max-w-4xl mx-auto">
           {messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-[60vh] text-center space-y-4">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500/20 to-emerald-500/20 border border-white/10 flex items-center justify-center">
-                <span className="text-2xl">✨</span>
+            <div className="flex flex-col items-center justify-center h-[60vh] text-center space-y-6 animate-in fade-in zoom-in duration-500">
+              <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-blue-500/20 to-emerald-500/20 border border-white/10 flex items-center justify-center shadow-2xl shadow-blue-500/10 mb-2">
+                <span className="text-3xl">✨</span>
               </div>
-              <div>
-                <h2 className="text-2xl font-semibold">How can I help you today?</h2>
-                <p className="text-white/40 mt-2">Start a conversation with the AI.</p>
+              <div className="space-y-2">
+                <h2 className="text-3xl font-bold tracking-tight">How can I help you today?</h2>
+                <p className="text-white/40 max-w-xs mx-auto">Click below to start a conversation and get localized activity ideas.</p>
               </div>
+              <button
+                onClick={triggerInitialRequest}
+                disabled={isLoading}
+                className="px-8 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-50 hover:to-blue-400 text-white font-semibold shadow-lg shadow-blue-900/40 transition-all active:scale-95 disabled:opacity-50 flex items-center space-x-2"
+              >
+                <span>Start Chat</span>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
+                  <path fillRule="evenodd" d="M2 10a.75.75 0 0 1 .75-.75h12.59l-2.1-1.95a.75.75 0 1 1 1.02-1.1l3.5 3.25a.75.75 0 0 1 0 1.1l-3.5 3.25a.75.75 0 1 1-1.02-1.1l2.1-1.95H2.75A.75.75 0 0 1 2 10Z" clipRule="evenodd" />
+                </svg>
+              </button>
             </div>
           ) : (
+
             messages.map((msg, i) => (
               <div
                 key={i}
@@ -92,8 +129,17 @@ export default function ChatPage() {
                     ? "bg-blue-600 text-white rounded-tr-none shadow-lg shadow-blue-900/20"
                     : "bg-white/5 border border-white/10 rounded-tl-none"}
                 `}>
-                  {msg.content}
+                  {msg.role === "ai" ? (
+                    <div className="prose prose-invert prose-sm max-w-none prose-p:leading-relaxed prose-pre:bg-black/50 prose-pre:border prose-pre:border-white/10 prose-ul:list-disc prose-ol:list-decimal">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {msg.content}
+                      </ReactMarkdown>
+                    </div>
+                  ) : (
+                    msg.content
+                  )}
                 </div>
+
               </div>
             ))
           )}
@@ -140,7 +186,7 @@ export default function ChatPage() {
           </button>
         </form>
         <p className="text-center text-[10px] text-white/20 mt-4">
-          Powered by OpenAI GPT-4o-mini
+          Powered by OpenAI GPT-4
         </p>
       </footer>
     </div>
